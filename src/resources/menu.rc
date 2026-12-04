@@ -15,7 +15,7 @@ BEGIN
   BEGIN
 //    MENUITEM "&Decompress all chunks", IDM_DECOMPRESS,GRAYED
 //    MENUITEM SEPARATOR
-    MENUITEM "&Find\tAlt+F", IDM_FIND,GRAYED
+    MENUITEM "&Find\tCtrl+F", IDM_FIND,GRAYED
 //    MENUITEM "&Find again\tAlt+G", IDM_FIND_AGAIN,GRAYED
   END
   POPUP "&Help"

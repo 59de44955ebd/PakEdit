@@ -1,8 +1,9 @@
 from ctypes import *
 from ctypes.wintypes import *
 
-from webview2.winapp.const import *
-from webview2.winapp.dlls import *
+from winapp.const import *
+from winapp.common_structs import *
+from winapp.dlls import *
 
 ########################################
 # Winapi Structs
@@ -51,27 +52,27 @@ class STARTUPINFOW(Structure):
         ('hStdError',             HANDLE),
     ]
 
-class SHELLEXECUTEINFOW(Structure):
-    def __init__(self, *args, **kwargs):
-        super(SHELLEXECUTEINFOW, self).__init__(*args, **kwargs)
-        self.cbSize = sizeof(self)
-    _fields_ = [
-        ('cbSize',          DWORD),
-        ('fMask',           ULONG),
-        ('hwnd',            HWND),
-        ('lpVerb',          LPCWSTR),
-        ('lpFile',          LPCWSTR),
-        ('lpParameters',    LPCWSTR),
-        ('lpDirectory',     LPCWSTR),
-        ('nShow',           INT),
-        ('hInstApp',        HINSTANCE),
-        ('lpIDList',        LPVOID),
-        ('lpClass',         LPCWSTR),
-        ('hkeyClass',       HKEY),
-        ('dwHotKey',        DWORD),
-        ('hIcon',           HANDLE),
-        ('hProcess',        HANDLE)
-    ]
+#class SHELLEXECUTEINFOW(Structure):
+#    def __init__(self, *args, **kwargs):
+#        super(SHELLEXECUTEINFOW, self).__init__(*args, **kwargs)
+#        self.cbSize = sizeof(self)
+#    _fields_ = [
+#        ('cbSize',          DWORD),
+#        ('fMask',           ULONG),
+#        ('hwnd',            HWND),
+#        ('lpVerb',          LPCWSTR),
+#        ('lpFile',          LPCWSTR),
+#        ('lpParameters',    LPCWSTR),
+#        ('lpDirectory',     LPCWSTR),
+#        ('nShow',           INT),
+#        ('hInstApp',        HINSTANCE),
+#        ('lpIDList',        LPVOID),
+#        ('lpClass',         LPCWSTR),
+#        ('hkeyClass',       HKEY),
+#        ('dwHotKey',        DWORD),
+#        ('hIcon',           HANDLE),
+#        ('hProcess',        HANDLE)
+#    ]
 
 ########################################
 #

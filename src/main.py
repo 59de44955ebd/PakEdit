@@ -8,31 +8,28 @@ import shutil
 import sys
 import traceback
 
-APP_NAME = 'PakEdit'
-APP_VERSION = '0.2'
-APP_DIR = os.path.dirname(__file__)
-IS_FROZEN = getattr(sys, 'frozen', False)
-
-if not IS_FROZEN:
-    # Force local imports
-    sys.path.append(APP_DIR)
+from winapp.const import *
+from winapp.controls_themed.listbox import *
+from winapp.controls_themed.statusbar import *
+from winapp.dialogs import *
+from winapp.dlls import *
+from winapp.mainwin_themed import *
 
 from webview2 import *
-from webview2.winapp.const import *
-from webview2.winapp.controls_themed.listbox import *
-from webview2.winapp.controls_themed.statusbar import *
-from webview2.winapp.dialogs import *
-from webview2.winapp.dlls import *
-from webview2.winapp.mainwin_themed import *
 
 from resources import *
 from command import *
 from pak import *
 
+APP_NAME = 'PakEdit'
+APP_VERSION = '0.3'
+APP_DIR = os.path.dirname(__file__)
+IS_FROZEN = getattr(sys, 'frozen', False)
+
 if IS_FROZEN:
     HMOD_RESOURCES = kernel32.GetModuleHandleW(None)
 else:
-    HMOD_RESOURCES = kernel32.LoadLibraryW(os.path.join(APP_DIR, '..', 'resources.dll'))
+    HMOD_RESOURCES = kernel32.LoadLibraryW(os.path.join(APP_DIR, 'resources.dll'))
 
 HCURSOR_ARROW = user32.LoadCursorW(None, IDC_ARROW)
 HCURSOR_WAIT = user32.LoadCursorW(None, IDC_WAIT)
@@ -80,11 +77,11 @@ LOTTIE_HTML = '''<!DOCTYPE html>
 <head>
 <title>LottieView</title>
 <meta name="color-scheme" content="light dark">
-<link rel="stylesheet" href="https://app/lottie.css">
+<link rel="stylesheet" href="https://local/lottie.css">
 </head>
 <body>
 <div></div>
-<script src="https://app/lottie.min.js"></script>
+<script src="https://local/lottie.min.js"></script>
 <script>
 bodymovin.loadAnimation({{
     container: document.querySelector('div'),
@@ -102,11 +99,38 @@ el.contentEditable="plaintext-only";
 el.spellcheck=false;
 el.addEventListener("input", () => chrome.webview.api.edit(el.textContent), false);'''
 
-SETTINGS.ALLOW_HOST_INPUT_PROCESSING = True  # Forward key events
-SETTINGS.LANGUAGE = 'en-US'
-# Use a local profile folder
+DROP_INIT_JS = """
+window.addEventListener('DOMContentLoaded', () => {
+    const drop_target = document.querySelector('html');
+    drop_target.addEventListener('dragover', (evt) => {
+        if (evt.dataTransfer.files) {
+            evt.stopPropagation();
+            evt.preventDefault();
+        }
+    });
+    drop_target.addEventListener('drop', (evt) => {
+        if (evt.dataTransfer.files.length) {
+            evt.stopPropagation();
+            evt.preventDefault();
+            chrome.webview.postMessageWithAdditionalObjects('files_dropped', evt.dataTransfer.files);
+        }
+    });
+});
+"""
+
+class EnvironmentOptions:
+    def __init__(self, **kwargs):
+        self.ADDITIONAL_BROWSER_ARGUMENTS = None
+        self.BROWSER_EXECUTABLE_FOLDER = None
+        self.BROWSER_EXTENSIONS_ENABLED = False
+        self.CUSTOM_SCHEME = None
+        self.LANGUAGE = None
+        self.USER_DATA_FOLDER = None
+
+env_opts = EnvironmentOptions(LANGUAGE = 'en-US')
 if IS_FROZEN:
-    SETTINGS.USER_DATA_FOLDER = os.path.join(APP_DIR, 'profile')
+    # Use a local profile folder
+    env_opts.USER_DATA_FOLDER = os.path.join(APP_DIR, 'profile')
 
 
 ########################################
@@ -179,18 +203,25 @@ class App(MainWin):
 
         self.webview = WebView2(
             self.hwnd,
-            left = LISTBOX_WIDTH + 5,
+            local_webroot = APP_DIR,
+            webview_settings = WebviewSettings(BROWSER_ACCELERATOR_KEYS_ENABLED = False),
+            environment_options = env_opts,
         )
-        self.webview.set_virtual_host_name_to_folder_mapping('app', APP_DIR)
+
+        self.webview.add_script_to_execute_on_document_created(DROP_INIT_JS)
 
         ########################################
         #
         ########################################
-        def _on_files_dropped(webview, files, target_id):
-            if os.path.isfile(files[0]) and files[0].lower().endswith('.pak'):
-                self.load_pak_file(files[0])
+        def on_web_message_received(sender, args):
+            data = json.loads(args.get_WebMessageAsJson())
+            if data == 'files_dropped':
+                additional_objects = args.get_AdditionalObjects()
+                fn = additional_objects.GetValueAtIndex(0).get_Path()
+                if os.path.isfile(fn) and fn.lower().endswith('.pak'):
+                    self.load_pak_file(fn)
 
-        self.webview.connect(EVENT.FILES_DROPPED, _on_files_dropped)
+        self.webview.connect(EVENT.WEB_MESSAGE_RECEIVED, on_web_message_received)
 
         self.statusbar = StatusBar(self)
 
@@ -523,7 +554,7 @@ class App(MainWin):
 
         user32.SetWindowTextW(self.hwnd, APP_NAME)
         user32.SendMessageW(self.listbox.hwnd, LB_RESETCONTENT, 0, 0)
-        self.webview.load_url('about:blank')
+        self.webview.navigate('about:blank')
         user32.EnableMenuItem(self.h_menu, IDM_CLOSE, MF_GRAYED)
         user32.EnableMenuItem(self.h_menu, IDM_SAVE, MF_GRAYED)
         user32.EnableMenuItem(self.h_menu, IDM_FIND, MF_GRAYED)
@@ -547,22 +578,22 @@ class App(MainWin):
 
         if ext in MEDIA_MIMETYPES:
             base64_bytes = base64.b64encode(data)
-            self.webview.load_url('data:' + MEDIA_MIMETYPES[ext] + ';base64,' + base64_bytes.decode("ascii"))
+            self.webview.navigate('data:' + MEDIA_MIMETYPES[ext] + ';base64,' + base64_bytes.decode("ascii"))
 
         elif ext in EDITABLE_MIMETYPES:
             base64_bytes = base64.b64encode(data)
-            self.webview.load_url('data:' + EDITABLE_MIMETYPES[ext] + ';base64,' + base64_bytes.decode("ascii"))
+            self.webview.navigate('data:' + EDITABLE_MIMETYPES[ext] + ';base64,' + base64_bytes.decode("ascii"))
             self.webview.expose('edit', _on_edit)
             self.webview.execute_js(EDIT_JS)
 
         elif ext == '.lottie_json':
-            self.webview.load_html(LOTTIE_HTML.format(data.decode()))
+            self.webview.navigate_to_string(LOTTIE_HTML.format(data.decode()))
 
         else:
             try:
                 text = data.decode('utf-8')
                 base64_bytes = base64.b64encode(data)
-                self.webview.load_url('data:text/plain;charset=UTF-8;base64,' + base64_bytes.decode("ascii"))
+                self.webview.navigate('data:text/plain;charset=UTF-8;base64,' + base64_bytes.decode("ascii"))
                 self.webview.expose('edit', _on_edit)
                 self.webview.execute_js(EDIT_JS)
             except:
@@ -579,7 +610,7 @@ class App(MainWin):
         if missing:
             lines.append(f'\r\n--> Data display truncated, {missing} more bytes.'.encode())
         base64_bytes = base64.b64encode(b'\r\n'.join(lines))
-        self.webview.load_url('data:text/plain;base64,' + base64_bytes.decode("ascii"))
+        self.webview.navigate('data:text/plain;base64,' + base64_bytes.decode("ascii"))
 
     ########################################
     #
@@ -651,9 +682,9 @@ class App(MainWin):
         ########################################
         #
         ########################################
-        def _on_dom_content_loaded(webview):
+        def _on_dom_content_loaded(emitter, sender, args):
             self.webview.disconnect(EVENT.DOM_CONTENT_LOADED, _on_dom_content_loaded)
-            opts = WebView2.environment.CreateFindOptions()
+            opts = self.webview.environment.create_find_options()
             opts.put_FindTerm(find_term)
             opts.put_ShouldHighlightAllMatches(TRUE)
             self.webview.get_find().Start(opts, None)
@@ -681,7 +712,8 @@ class App(MainWin):
                 f'{APP_NAME} v{APP_VERSION}\n\n'
                 'A simple tool for editing resources in .pak files of Chromium-based browsers.\n\n'
             ),
-            'About'
+            'About',
+            is_dark = self.is_dark
         )
 
     ########################################
@@ -700,7 +732,7 @@ class App(MainWin):
     #
     ########################################
     def open_dev_tools(self):
-        self.webview.open_dev_tools()
+        self.webview.open_dev_tools_window()
 
     ########################################
     #

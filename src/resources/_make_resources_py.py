@@ -11,5 +11,5 @@ for line in lines:
         parts = line[8:].strip().split(' ')
         lines_py.append(parts[0] + ' = ' + parts[1])
 
-with open(os.path.join(APP_DIR, '..', 'src', 'resources.py'), 'w') as f:
+with open(os.path.join(APP_DIR, '..', 'resources.py'), 'w') as f:
     f.write('\n'.join(lines_py))

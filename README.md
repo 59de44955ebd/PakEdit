@@ -36,3 +36,10 @@ PakEdit also supports searching for a known string in text resources (`.css`, `.
 * There is no `Save`, but only `Save as...`, because the process of saving as new `.pak` file depends on the original file, and therefor it can't be directly overwritten.
 
 * If you only want to export media from an existing `.pak` file, copy the exported resources from the temporary directory to some other directory before closing the application, because this temporary directory is erased when the application is closed.
+
+## Build/Freeze
+
+```
+pip install -r requirements.txt
+make_dist_x64.cmd
+```
